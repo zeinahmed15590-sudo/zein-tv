@@ -1,0 +1,38 @@
+name: رفع الموقع
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.go.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: فك آخر ملف zip
+        run: |
+          best=""; top=0
+          for f in *.zip; do
+            [ -e "$f" ] || { echo "::error::ارفع ملف site.zip الأول"; exit 1; }
+            t=$(git log -1 --format=%ct -- "$f")
+            if [ "$t" -ge "$top" ]; then top=$t; best=$f; fi
+          done
+          echo "الملف: $best"
+          unzip -q "$best" -d _site
+          [ -f _site/index.html ] || { echo "::error::الملف ده مش ملف الموقع"; exit 1; }
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - id: go
+        uses: actions/deploy-pages@v4
